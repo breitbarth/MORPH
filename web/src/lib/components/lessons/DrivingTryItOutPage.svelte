@@ -3,17 +3,8 @@
 	import WASDController from "$lib/components/WASDController.svelte";
 	import { getRobotConnectionContext } from "$lib/robot-connection.svelte";
 	import { fly } from "svelte/transition";
-
-	type DirectionAnswer = "forward" | "backward";
-	type RotationAnswer = "left" | "right";
-	type QuestionAnswer = DirectionAnswer | RotationAnswer;
-
-	type Question = {
-		key: "w" | "a" | "s" | "d";
-		prompt: string;
-		options: QuestionAnswer[];
-		correct: QuestionAnswer;
-	};
+	import { drivingQuestions, type Question, type QuestionAnswer } from "$lib/lessons/driving/questions.js";
+	import DrivingPractice from "./DrivingPractice.svelte";
 
 	type Props = {
 		badge: string;
@@ -32,37 +23,14 @@
 		backHref,
 		nextPageHref,
 		nextPageName,
-		questions = [
-			{
-				key: "w",
-				prompt: "Which direction does your robot move when you hold W?",
-				options: ["forward", "backward"],
-				correct: "forward",
-			},
-			{
-				key: "a",
-				prompt: "Which way does your robot rotate when you hold A?",
-				options: ["left", "right"],
-				correct: "left",
-			},
-			{
-				key: "s",
-				prompt: "Which direction does your robot move when you hold S?",
-				options: ["forward", "backward"],
-				correct: "backward",
-			},
-			{
-				key: "d",
-				prompt: "Which way does your robot rotate when you hold D?",
-				options: ["left", "right"],
-				correct: "right",
-			},
-		],
+		questions = drivingQuestions,
 	}: Props = $props();
 
 	const robotConnection = getRobotConnectionContext();
 
 	let isConnectionDialogOpen = $state(false);
+	let practiceDialog = $state<HTMLDialogElement>();
+	let practiceOpen = $state(false);
 	let answers = $state<Partial<Record<Question["key"], QuestionAnswer>>>({});
 	let currentQuestionIndex = $state(0);
 	let selectedOption = $state<QuestionAnswer | null>(null);
@@ -163,6 +131,17 @@
 				</p>
 			{:else}
 				<p class="text-sm opacity-90">You are not connected to a robot.</p>
+				<button
+					type="button"
+					class="rounded-full px-4 py-2 text-sm font-medium border border-(--border-strong)"
+					disabled={robotConnection.status === "connecting"}
+					onclick={() => {
+						practiceOpen = true;
+						practiceDialog?.showModal();
+					}}
+				>
+					Practice without a robot
+				</button>
 				<button
 					type="button"
 					onclick={openDialog}
@@ -271,6 +250,24 @@
 		</nav>
 	</article>
 </div>
+
+{#if !isConnected}
+	<dialog
+		bind:this={practiceDialog}
+		aria-label="Driving practice"
+		onclose={() => (practiceOpen = false)}
+		class="m-auto rounded-2xl p-0 border-0 backdrop:bg-black/60"
+		style:width="min(96vw, 54rem)"
+	>
+		{#if practiceOpen}
+			<DrivingPractice
+				{questions}
+				onClose={() => practiceDialog?.close()}
+				nextPage={{ href: nextPageHref, name: nextPageName }}
+			/>
+		{/if}
+	</dialog>
+{/if}
 
 <RobotConnectionDialog bind:isOpen={isConnectionDialogOpen} />
 
